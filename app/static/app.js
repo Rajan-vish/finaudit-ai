@@ -525,4 +525,13 @@ document.getElementById('resetSampleBtn').addEventListener('click', async () => 
   await loadDashboard();
 });
 
+document.getElementById('exportMenuBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  document.getElementById('exportMenu').classList.toggle('hidden');
+});
+
+document.addEventListener('click', () => {
+  document.getElementById('exportMenu').classList.add('hidden');
+});
+
 loadDashboard();

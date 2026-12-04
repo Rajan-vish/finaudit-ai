@@ -34,28 +34,40 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <label class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
-          Upload Ledger CSV
+      <nav class="flex flex-wrap sm:flex-nowrap items-center gap-2 whitespace-nowrap">
+        <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-200 transition">
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"/></svg>
+          Import Ledger
           <input id="csvUploadInput" type="file" accept=".csv" class="hidden" />
         </label>
-        <label class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-cyan-200 transition">
-          Upload Policy (.pdf/.md)
+        <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-200 transition">
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Policy Doc
           <input id="policyUploadInput" type="file" accept=".pdf,.md,.txt" class="hidden" />
         </label>
-        <button id="resetSampleBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+        <button id="resetSampleBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-300 transition">
           Reset
         </button>
-        <a href="/api/reports/export" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-emerald-700 text-xs font-semibold text-emerald-300 transition">
-          Report (.md)
+
+        <div class="relative" id="exportMenuWrap">
+          <button id="exportMenuBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-white transition shadow-sm">
+            Export
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div id="exportMenu" class="hidden absolute right-0 mt-1.5 w-48 rounded-lg bg-slate-900 border border-slate-700 shadow-xl py-1 z-40">
+            <a href="/api/reports/export-xlsx" class="block px-3.5 py-2 text-xs text-slate-200 hover:bg-slate-800 transition">
+              Excel Workbook (.xlsx)
+            </a>
+            <a href="/api/reports/export" class="block px-3.5 py-2 text-xs text-slate-200 hover:bg-slate-800 transition">
+              Executive Summary (.md)
+            </a>
+          </div>
+        </div>
+
+        <a href="/docs" target="_blank" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
+          API Docs
         </a>
-        <a href="/api/reports/export-xlsx" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition shadow-sm">
-          Audit Pack (.xlsx)
-        </a>
-        <a href="/docs" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-800 text-xs font-medium text-cyan-300 transition">
-          Swagger API
-        </a>
-      </div>
+      </nav>
     </div>
   </header>
 
@@ -73,8 +85,8 @@
           <label for="zscoreInput" class="text-slate-400">Z-Score Threshold:</label>
           <input id="zscoreInput" type="number" step="0.25" min="1" max="6" value="2.75" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono" />
         </div>
-        <button id="applyThresholdsBtn" class="px-3 py-1 rounded bg-cyan-700 hover:bg-cyan-600 text-white font-semibold transition">
-          Apply Rules
+        <button id="applyThresholdsBtn" class="px-3 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-medium transition">
+          Update
         </button>
       </div>
       <div id="caseSummaryBar" class="flex flex-wrap items-center gap-3 text-xs text-slate-300">
@@ -232,15 +244,15 @@
           <h2 class="text-sm font-semibold text-white">Natural-Language Text-to-SQL &amp; Audit Sandbox</h2>
           <p class="text-xs text-slate-400">Ask in plain English or run custom read-only SQL on <code class="text-cyan-300">transactions</code> with automatic charting</p>
         </div>
-        <button id="runSqlBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-emerald-300 transition">
-          Execute SQL
+        <button id="runSqlBtn" class="px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 transition">
+          Run Query
         </button>
       </div>
 
       <form id="nlSqlForm" class="flex flex-wrap gap-2">
-        <input id="nlSqlInput" type="text" placeholder="Ask in English, e.g., Show top 8 vendors by total spend..." class="flex-1 min-w-[240px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500" />
-        <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition">
-          Ask &amp; Chart (Text-to-SQL)
+        <input id="nlSqlInput" type="text" placeholder="Ask in plain English, e.g., Show top 8 vendors by total spend..." class="flex-1 min-w-[240px] bg-slate-900 border border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500" />
+        <button type="submit" class="px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-white transition">
+          Ask Data
         </button>
       </form>
 
