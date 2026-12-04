@@ -5,19 +5,21 @@ FinAudit AI is an end-to-end **Data Analytics & Agentic AI** platform built for 
 ## Key Capabilities
 - **Forensic & ML Anomaly Detection (`app/analytics/anomaly_detector.py`):**
   - Unsupervised **Isolation Forest** multivariate outlier detection
-  - Department-normalized **Z-score** statistical outlier scoring
-  - **Split-Invoice Structuring** detection (multiple invoices just below the VP Finance approval limit within a 7-day window)
-  - **Duplicate Invoice** detection (identical vendor, category, and amount within 5 days)
-  - **Off-Hours / Weekend Postings** & **Self-Approval Control Breach** checks
-- **Benford's Law Conformity Engine (`app/analytics/benford.py`):**
-  - Computes first-digit actual vs. expected frequencies, Chi-Square statistic, and Nigrini Mean Absolute Deviation (MAD) conformity classification.
-- **Read-Only Sandboxed SQL Engine (`app/database.py`):**
-  - Enforces single-statement `SELECT`/`WITH` validation, blocks `DROP`/`DELETE`/`UPDATE`/`PRAGMA`/`ATTACH`, and connects in SQLite `mode=ro` + `PRAGMA query_only = ON`.
-- **Policy Compliance RAG & Tool-Calling Audit Agent (`app/rag/`, `app/agent/`):**
-  - Hybrid TF-IDF + keyword retriever over `data/audit_policy.md`.
-  - Multi-step Audit Agent executing `inspect_transaction_risk`, `inspect_vendor_profile`, `query_ledger_sql`, and `search_audit_policy` (supports OpenAI / Gemini APIs with a deterministic analytical playbook fallback).
-- **Executive Dashboard & REST API (`app/main.py`, `app/static/`):**
-  - Interactive Tailwind + Chart.js dashboard, CSV ingestion, read-only SQL explorer, and downloadable Markdown Executive Audit Report (`/api/reports/export`).
+  - Department-normalized **Z-score** statistical outlier scoring & live tunable thresholds (`PUT /api/settings/thresholds`)
+  - **Split-Invoice Structuring**, **Duplicate Invoice**, **Off-Hours/Weekend Postings**, and **Self-Approval Control Breach** checks
+- **Benford's Law & Budget/Vendor Analytics (`app/analytics/benford.py`, `app/analytics/kpi_engine.py`):**
+  - First-digit actual vs. expected distribution, Chi-Square statistic, and Nigrini MAD conformity classification
+  - Department **Budget vs. Actual Variance** (`POST /api/budget/ingest`) and **Clause 2.2 Vendor Concentration (>25%)** monitoring
+- **Human-in-the-Loop Case Management (`PATCH /api/cases/{tx_id}`):**
+  - Track auditor decisions (`OPEN`, `UNDER_REVIEW`, `ESCALATED`, `RECOVERED`, `FALSE_POSITIVE`) with live Recovered Spend and False Positive Rate metrics
+- **Natural-Language Text-to-SQL & Read-Only SQL Sandbox (`app/agent/text_to_sql.py`, `app/database.py`):**
+  - Translate plain-English audit questions into validated read-only `SELECT` queries with automatic charting (`POST /api/sql/nl-query`)
+  - Defense-in-depth SQLite `mode=ro` + `PRAGMA query_only = ON` sandbox
+- **Custom Policy PDF/MD RAG & Tool-Calling Audit Agent (`app/rag/`, `app/agent/`):**
+  - Upload custom corporate policy PDFs or Markdown (`POST /api/policy/upload`) indexed via hybrid TF-IDF + keyword scoring
+  - Multi-step Audit Agent (Gemini 2.5 Flash / OpenAI tool calling with deterministic fallback)
+- **Executive Reporting (`GET /api/reports/export`, `GET /api/reports/export-xlsx`):**
+  - Downloadable Markdown report and 4-sheet styled **Excel (`.xlsx`) Audit Pack**
 
 ## Quickstart
 ```bash

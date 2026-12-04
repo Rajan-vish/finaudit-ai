@@ -56,12 +56,17 @@ def _detect_duplicates(df: pd.DataFrame) -> set[str]:
 
 def detect_anomalies(
     df: pd.DataFrame,
-    approval_limit: float = settings.approval_limit,
-    zscore_threshold: float = settings.zscore_threshold,
+    approval_limit: float | None = None,
+    zscore_threshold: float | None = None,
+    cases_map: dict[str, tuple[str, str, str]] | None = None,
 ) -> list[AnomalyFinding]:
     """Run all forensic, statistical, and ML checks and return risk-sorted AnomalyFindings."""
     if df.empty:
         return []
+
+    eff_limit = approval_limit if approval_limit is not None else settings.approval_limit
+    eff_z = zscore_threshold if zscore_threshold is not None else settings.zscore_threshold
+    cases = cases_map or {}
 
     work = df.copy()
     work["_dt"] = pd.to_datetime(work["tx_date"])
@@ -99,7 +104,7 @@ def detect_anomalies(
     else:
         work["iso_anomaly"] = False
 
-    split_ids = _detect_split_invoices(work, approval_limit)
+    split_ids = _detect_split_invoices(work, eff_limit)
     dup_ids = _detect_duplicates(work)
 
     findings: list[AnomalyFinding] = []
@@ -111,7 +116,7 @@ def detect_anomalies(
         if row.tx_id in split_ids:
             rules.append("SPLIT_INVOICE_BYPASS")
             score += 45
-            reasons.append(f"Structured just below INR {approval_limit:,.0f} VP approval limit within 7-day window")
+            reasons.append(f"Structured just below INR {eff_limit:,.0f} VP approval limit within 7-day window")
 
         if row.tx_id in dup_ids:
             rules.append("DUPLICATE_INVOICE")
@@ -130,26 +135,27 @@ def detect_anomalies(
             day_tag = "weekend" if row.is_weekend == 1 else f"{row.posting_hour:02d}:00 off-hours"
             reasons.append(f"High-value posting during {day_tag}")
 
-        if row.z_score >= zscore_threshold:
+        if row.z_score >= eff_z:
             rules.append("STATISTICAL_OUTLIER_ZSCORE")
             score += 32
-            reasons.append(f"Department Z-score {row.z_score:.2f} exceeds {zscore_threshold:.2f} threshold")
+            reasons.append(f"Department Z-score {row.z_score:.2f} exceeds {eff_z:.2f} threshold")
 
         if bool(row.iso_anomaly):
             rules.append("ML_ISOLATION_FOREST")
             score += 25
             reasons.append("Flagged by multivariate Isolation Forest outlier model")
 
-        if row.amount > approval_limit:
+        if row.amount > eff_limit:
             rules.append("EXCEEDS_VP_THRESHOLD")
             score += 15
-            reasons.append(f"Amount exceeds INR {approval_limit:,.0f} VP Finance threshold")
+            reasons.append(f"Amount exceeds INR {eff_limit:,.0f} VP Finance threshold")
 
         if not rules:
             continue
 
         risk_score = min(100, score)
         severity = "HIGH" if risk_score >= 70 else ("MEDIUM" if risk_score >= 40 else "LOW")
+        case_status, auditor_note, _ = cases.get(row.tx_id, ("OPEN", "", ""))
 
         findings.append(
             AnomalyFinding(
@@ -171,6 +177,8 @@ def detect_anomalies(
                 iso_forest_anomaly=bool(row.iso_anomaly),
                 triggered_rules=rules,
                 explanation="; ".join(reasons),
+                case_status=case_status,  # type: ignore[arg-type]
+                auditor_note=auditor_note,
             )
         )
 

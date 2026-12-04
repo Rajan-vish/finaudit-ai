@@ -9,7 +9,7 @@ from typing import Any
 from app.analytics.anomaly_detector import detect_anomalies
 from app.analytics.benford import analyze_benford
 from app.database import SQLSandboxError, execute_readonly_sql, load_dataframe
-from app.rag.policy_retriever import PolicyRetriever
+from app.rag.policy_retriever import get_active_retriever
 
 TOOL_SCHEMAS: list[dict[str, Any]] = [
     {
@@ -68,7 +68,11 @@ class AuditToolkit:
 
     def __init__(self, db_path: Path | None = None, policy_path: Path | None = None) -> None:
         self.db_path = db_path
-        self.retriever = PolicyRetriever(policy_path=policy_path)
+        self.policy_path = policy_path
+
+    @property
+    def retriever(self):
+        return get_active_retriever(policy_path=self.policy_path)
 
     def query_ledger_sql(self, sql: str) -> dict[str, Any]:
         """Run a sandboxed read-only SQL query and return bounded rows."""

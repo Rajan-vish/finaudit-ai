@@ -1,7 +1,8 @@
-"""SQLite storage, CSV ingestion, and strictly sandboxed read-only SQL execution."""
+"""SQLite storage, CSV ingestion, case workflow, budgets, and read-only SQL sandbox."""
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import io
 import re
 import sqlite3
@@ -33,13 +34,21 @@ FORBIDDEN_SQL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+DEFAULT_DEPARTMENT_BUDGETS: dict[str, float] = {
+    "IT & Cloud": 5_500_000.0,
+    "Advisory & Consulting": 6_200_000.0,
+    "Marketing": 4_200_000.0,
+    "Operations": 4_000_000.0,
+    "Finance & Legal": 5_000_000.0,
+}
+
 
 class SQLSandboxError(ValueError):
     """Raised when an unsafe or malformed SQL query is submitted."""
 
 
 def init_db(db_path: Path | None = None) -> None:
-    """Create the transactions table and analytical indices if missing."""
+    """Create ledger, case-management, and budget tables if missing."""
     path = db_path or settings.db_path
     path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(path) as conn:
@@ -60,6 +69,24 @@ def init_db(db_path: Path | None = None) -> None:
                 invoice_no TEXT NOT NULL,
                 payment_method TEXT NOT NULL,
                 description TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS audit_cases (
+                tx_id TEXT PRIMARY KEY,
+                status TEXT NOT NULL,
+                auditor_note TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS department_budgets (
+                department TEXT PRIMARY KEY,
+                budget_amount REAL NOT NULL
             )
             """
         )
@@ -97,7 +124,6 @@ def ingest_csv_bytes(raw_bytes: bytes, db_path: Path | None = None) -> pd.DataFr
     if (df["amount"] <= 0).any():
         raise ValueError("All transaction amounts must be strictly positive.")
 
-    # Ensure deterministic column order matching table schema
     ordered_cols = [
         "tx_id",
         "tx_date",
@@ -118,9 +144,82 @@ def ingest_csv_bytes(raw_bytes: bytes, db_path: Path | None = None) -> pd.DataFr
 
     with sqlite3.connect(path) as conn:
         conn.execute("DELETE FROM transactions")
+        conn.execute("DELETE FROM audit_cases")
         df.to_sql("transactions", conn, if_exists="append", index=False)
         conn.commit()
     return df
+
+
+def get_all_cases(db_path: Path | None = None) -> dict[str, tuple[str, str, str]]:
+    """Return mapping of tx_id -> (status, auditor_note, updated_at)."""
+    path = db_path or settings.db_path
+    init_db(path)
+    with sqlite3.connect(path) as conn:
+        rows = conn.execute("SELECT tx_id, status, auditor_note, updated_at FROM audit_cases").fetchall()
+    return {row[0]: (row[1], row[2], row[3]) for row in rows}
+
+
+def upsert_case(
+    tx_id: str,
+    status: str,
+    auditor_note: str = "",
+    db_path: Path | None = None,
+) -> tuple[str, str, str, str]:
+    """Create or update an auditor case decision for an existing transaction."""
+    path = db_path or settings.db_path
+    init_db(path)
+    updated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with sqlite3.connect(path) as conn:
+        exists = conn.execute("SELECT 1 FROM transactions WHERE tx_id = ?", (tx_id,)).fetchone()
+        if not exists:
+            raise ValueError(f"Transaction {tx_id} not found.")
+        conn.execute(
+            """
+            INSERT INTO audit_cases (tx_id, status, auditor_note, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(tx_id) DO UPDATE SET
+                status = excluded.status,
+                auditor_note = excluded.auditor_note,
+                updated_at = excluded.updated_at
+            """,
+            (tx_id, status, auditor_note, updated_at),
+        )
+        conn.commit()
+    return tx_id, status, auditor_note, updated_at
+
+
+def get_department_budgets(db_path: Path | None = None) -> dict[str, float]:
+    """Return custom department budgets merged with sensible defaults."""
+    path = db_path or settings.db_path
+    init_db(path)
+    with sqlite3.connect(path) as conn:
+        rows = conn.execute("SELECT department, budget_amount FROM department_budgets").fetchall()
+    merged = dict(DEFAULT_DEPARTMENT_BUDGETS)
+    for dept, amt in rows:
+        merged[str(dept)] = float(amt)
+    return merged
+
+
+def ingest_budget_csv_bytes(raw_bytes: bytes, db_path: Path | None = None) -> dict[str, float]:
+    """Load departmental budgets from CSV with columns: department, budget_amount."""
+    path = db_path or settings.db_path
+    init_db(path)
+    df = pd.read_csv(io.BytesIO(raw_bytes))
+    if not {"department", "budget_amount"}.issubset(df.columns):
+        raise ValueError("Budget CSV must contain columns: department, budget_amount")
+    df["budget_amount"] = pd.to_numeric(df["budget_amount"], errors="raise")
+    if (df["budget_amount"] <= 0).any():
+        raise ValueError("Budget amounts must be positive.")
+
+    with sqlite3.connect(path) as conn:
+        conn.execute("DELETE FROM department_budgets")
+        for row in df.itertuples(index=False):
+            conn.execute(
+                "INSERT INTO department_budgets (department, budget_amount) VALUES (?, ?)",
+                (str(row.department), float(row.budget_amount)),
+            )
+        conn.commit()
+    return get_department_budgets(path)
 
 
 def validate_readonly_sql(sql: str) -> str:
