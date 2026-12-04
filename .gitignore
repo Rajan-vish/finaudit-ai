@@ -1,0 +1,13 @@
+# Secrets & local environment
+.env
+*.env.local
+
+# Python & caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local SQLite database (auto-seeded on startup)
+data/*.db
